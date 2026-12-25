@@ -1,0 +1,29 @@
+name: Build
+on: workflow_dispatch
+env:
+  PS5_SDK_VERSION: v0.50
+  PS5_SDK_CRT_REV: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+  VICEFX_COMMIT: 6ef7e96c6f3733ac6304fe1ac84f8ce6361bd5a9
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip
+        run: unzip -q *.zip
+      - name: Build
+        working-directory: Prism5-main
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 glslang-tools spirv-tools libvulkan-dev zlib1g-dev binutils file curl unzip python3 make
+          export LLVM_CONFIG=/usr/lib/llvm-18/bin/llvm-config
+          export PATH=/usr/lib/llvm-18/bin:$PATH
+          bash scripts/setup_ps5_sdk.sh
+          CXX=clang++-18 bash scripts/fetch_gpu_deps.sh
+          bash scripts/build_shaders.sh
+          make embed
+          make ps5 PS5_PAYLOAD_SDK=$PWD/.toolchain/ps5-payload-sdk GPU_DEPS_DIR=$PWD/.toolchain/gpu-deps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prism5-elf
+          path: Prism5-main/dist/prism5.elf
